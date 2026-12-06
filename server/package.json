@@ -1,0 +1,9 @@
+{
+  "name": "autoledger-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "自动记账：排行榜、AI 点评、识别规则下发。零依赖，Node 18+ 即可运行。",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,24 @@
+# Android / Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# 敏感配置
+.env
+server/.env
+server/data/*
+!server/data/.gitkeep
+
+# 系统
+.DS_Store
+Thumbs.db
