@@ -42,9 +42,11 @@ object OverlayEntry {
         val app = ctx.applicationContext
         Handler(Looper.getMainLooper()).post {
             if (!canShow(app)) {
-                // 没权限就别默默失败，给一条能点去开权限的通知
-                Store.guardNote.value = if (!Settings.canDrawOverlays(app)) "缺少悬浮窗权限，弹窗已退回通知栏" else "弹窗开关已关闭"
-                Notifier.postOverlayBlocked(app, if (!Settings.canDrawOverlays(app)) "未授予「显示在其他应用上层」权限" else null)
+                // 用户主动关掉弹窗就安静点；没权限才给一条能点去开权限的通知
+                if (!Settings.canDrawOverlays(app)) {
+                    Store.guardNote.value = "缺少悬浮窗权限，弹窗已退回通知栏"
+                    Notifier.postOverlayBlocked(app, "未授予「显示在其他应用上层」权限")
+                }
                 return@post
             }
             // v2.3：上一笔还没关掉时，直接换成新的，而不是把自己的弹窗吞掉
