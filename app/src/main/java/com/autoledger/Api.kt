@@ -203,16 +203,39 @@ ${if (mode == "week") "本周" else "本月"}预算 ${String.format("%.1f", budg
     }
 
     /**
-     * 从 GitHub raw 拉取最新识别规则。
+     * 从规则源拉取最新识别规则。
      *  - 未配置 URL → 直接返回（用内置/缓存）
+     *  - v2.4：内置官方源时，jsDelivr 失败会自动换 GitHub raw 重试一次
      *  - 远程 version > 本地 version → 更新并缓存
-     *  - 若配置了 expectedSha256，拉取后先校验 SHA-256，不匹配则拒绝应用
+     *  - 若配置了 expectedSha256，拉取后先校验 SHA-256，不匹配则拒绝应用（且不再换源重试）
      *  - 失败静默降级，不崩溃
      */
     suspend fun refreshParserFromGithub(): ParserUpdateResult {
-        val url = Store.githubParserUrl.value.trim()
-        if (url.isEmpty()) return ParserUpdateResult.SKIPPED_NO_URL
-        if (!validGithubParserUrl(url)) return ParserUpdateResult.SKIPPED_INVALID_URL
+        val primary = Store.githubParserUrl.value.trim()
+        if (primary.isEmpty()) return ParserUpdateResult.SKIPPED_NO_URL
+        if (!validGithubParserUrl(primary)) return ParserUpdateResult.SKIPPED_INVALID_URL
+
+        // v2.4：官方源双通道，CDN 不通就走 raw
+        val candidates = linkedSetOf(primary)
+        when (primary) {
+            Store.OFFICIAL_PARSER_URL -> candidates.add(Store.OFFICIAL_PARSER_URL_RAW)
+            Store.OFFICIAL_PARSER_URL_RAW -> candidates.add(Store.OFFICIAL_PARSER_URL)
+        }
+
+        var last = ParserUpdateResult.FAILED_NETWORK
+        for (u in candidates) {
+            val r = fetchAndApply(u)
+            when (r) {
+                ParserUpdateResult.SUCCESS, ParserUpdateResult.SKIPPED_SAME_VERSION -> return r
+                // 哈希不匹配属于安全拦截，不能换个源再试
+                ParserUpdateResult.FAILED_HASH_MISMATCH -> return r
+                else -> last = r
+            }
+        }
+        return last
+    }
+
+    private suspend fun fetchAndApply(url: String): ParserUpdateResult {
         return try {
             val txt = httpsGet(url, 8000)
             val j = JSONObject(txt)

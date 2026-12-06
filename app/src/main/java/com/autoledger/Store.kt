@@ -95,14 +95,28 @@ object Store {
 
     // ---------- GitHub 规则更新源 ----------
 
-    val githubParserUrl = MutableStateFlow("")
+    /**
+     * v2.4：官方规则源已内置，用户不用再手填。
+     * 主源走 jsDelivr CDN（国内可直连，缓存 12 小时），raw 作为兜底。
+     * 仓库：https://github.com/lives308/AutoLedger
+     */
+    const val OFFICIAL_PARSER_URL = "https://cdn.jsdelivr.net/gh/lives308/AutoLedger@main/parser.json"
+    const val OFFICIAL_PARSER_URL_RAW = "https://raw.githubusercontent.com/lives308/AutoLedger/main/parser.json"
+
+    val githubParserUrl = MutableStateFlow(OFFICIAL_PARSER_URL)
     val parserVersion = MutableStateFlow(0)
     /** 规则文件期望的 SHA-256 哈希（64 位小写十六进制），配置后每次更新都会校验，不匹配则拒绝应用。 */
     val parserExpectedSha256 = MutableStateFlow("")
 
     fun setGithubParserUrl(url: String) {
-        githubParserUrl.value = url.trim()
+        githubParserUrl.value = url.trim().ifBlank { OFFICIAL_PARSER_URL }
         sp?.edit()?.putString("githubParserUrl", githubParserUrl.value)?.apply()
+    }
+
+    /** 恢复成内置官方规则源 */
+    fun resetGithubParserUrl() {
+        setGithubParserUrl(OFFICIAL_PARSER_URL)
+        setParserVersion(0)
     }
 
     fun setParserVersion(v: Int) {
@@ -215,7 +229,7 @@ object Store {
         serverPin.value = s.getString("pin", "") ?: ""
         aiBaseUrl.value = s.getString("aiBaseUrl", "") ?: ""
         aiModel.value = s.getString("aiModel", "") ?: ""
-        githubParserUrl.value = s.getString("githubParserUrl", "") ?: ""
+        githubParserUrl.value = (s.getString("githubParserUrl", "") ?: "").ifBlank { OFFICIAL_PARSER_URL }
         parserVersion.value = s.getInt("parserVersion", 0)
         parserExpectedSha256.value = s.getString("parserExpectedSha256", "") ?: ""
 

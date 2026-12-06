@@ -131,7 +131,7 @@ fun MeScreen() {
             diag.forEach { Text(it, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
 
-        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "2.3.0" }
+        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "2.4.0" }
         Text("版本 $ver", fontSize = 12.sp)
     }
 
@@ -343,10 +343,26 @@ private fun RuleSourcePanel() {
     Panel {
         Text("识别规则更新源", fontWeight = FontWeight.Bold)
         Text(
-            "填入公开仓库的 parser.json raw 链接，App 启动时会自动检查更新。\n" +
-                    "格式示例：https://raw.githubusercontent.com/user/repo/main/parser.json",
+            "已内置官方规则源（lives308/AutoLedger），App 启动时自动检查更新，不用手动填。\n" +
+                    "想换成自己的仓库，把公开仓库的 parser.json 链接粘进来即可。",
             fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)
         )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (url == Store.OFFICIAL_PARSER_URL) "当前：官方内置源（jsDelivr CDN，失败自动换 raw）"
+                else "当前：自定义源",
+                fontSize = 12.sp, color = if (url == Store.OFFICIAL_PARSER_URL) GreenC else AmberC,
+                modifier = Modifier.weight(1f)
+            )
+            if (url != Store.OFFICIAL_PARSER_URL) {
+                TextButton(onClick = {
+                    Store.resetGithubParserUrl()
+                    urlInput = Store.OFFICIAL_PARSER_URL
+                    hashInput = ""
+                    status = "已恢复官方规则源"
+                }) { Text("恢复官方源") }
+            }
+        }
         OutlinedTextField(
             value = urlInput, onValueChange = { urlInput = it.trim() },
             label = { Text("GitHub raw 链接（或其他可直连的 JSON 文件地址）") },
