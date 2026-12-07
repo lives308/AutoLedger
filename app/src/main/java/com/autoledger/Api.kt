@@ -23,6 +23,9 @@ import javax.net.ssl.SSLException
  */
 object Api {
 
+    /** 最近一次刷新时各通道的失败原因（v2.4.1 新增，仅用于诊断展示） */
+    private val errors = mutableListOf<String>()
+
     /**
      * 统一的 GitHub 规则源 URL 校验入口。
      * 要求：http(s) 协议 + 主机 + 路径，且指向 .json 文件（可带 query 参数）。
@@ -215,12 +218,12 @@ ${if (mode == "week") "本周" else "本月"}预算 ${String.format("%.1f", budg
         if (primary.isEmpty()) return ParserUpdateResult.SKIPPED_NO_URL
         if (!validGithubParserUrl(primary)) return ParserUpdateResult.SKIPPED_INVALID_URL
 
-        // v2.4：官方源双通道，CDN 不通就走 raw
+        // v2.4.1：官方源三通道，主源 raw 优先，CDN 兜底
         val candidates = linkedSetOf(primary)
-        when (primary) {
-            Store.OFFICIAL_PARSER_URL -> candidates.add(Store.OFFICIAL_PARSER_URL_RAW)
-            Store.OFFICIAL_PARSER_URL_RAW -> candidates.add(Store.OFFICIAL_PARSER_URL)
+        if (Store.isOfficialParserUrl(primary)) {
+            candidates.addAll(Store.OFFICIAL_PARSER_URLS)
         }
+        errors.clear()
 
         var last = ParserUpdateResult.FAILED_NETWORK
         for (u in candidates) {
@@ -236,8 +239,17 @@ ${if (mode == "week") "本周" else "本月"}预算 ${String.format("%.1f", budg
     }
 
     private suspend fun fetchAndApply(url: String): ParserUpdateResult {
+        // v2.4.2 修复：网络请求必须切到 IO 线程。
+        // 之前 httpsGet 直接在调用方协程（Dispatchers.Main）里跑，Android 会抛
+        // NetworkOnMainThreadException，表现为永远「网络请求失败」。
+        val txt = try {
+            withContext(Dispatchers.IO) { httpsGet(url, 8000) }
+        } catch (e: Exception) {
+            errors.add("${hostOf(url)}=${e.message ?: e.javaClass.simpleName}")
+            return ParserUpdateResult.FAILED_NETWORK
+        }
+
         return try {
-            val txt = httpsGet(url, 8000)
             val j = JSONObject(txt)
             val remoteVer = j.optInt("version", 0)
             if (remoteVer <= Store.parserVersion.value && Store.parserCache() != null) {
@@ -254,21 +266,28 @@ ${if (mode == "week") "本周" else "本月"}预算 ${String.format("%.1f", budg
                 }
             }
 
-            if (applyParser(txt)) {
-                // P1-2 修复：StateFlow 的写入切到主线程，避免 Compose 在非主线程重组
-                withContext(Dispatchers.Main) {
+            // P1-2 修复：StateFlow 的写入切到主线程，避免 Compose 在非主线程重组
+            val applied = withContext(Dispatchers.Main) {
+                if (applyParser(txt)) {
                     Store.saveParserCache(txt)
                     Store.setParserVersion(remoteVer)
-                }
-                ParserUpdateResult.SUCCESS
-            } else {
-                ParserUpdateResult.FAILED_APPLY
+                    true
+                } else false
             }
-        } catch (_: Exception) {
+            if (applied) ParserUpdateResult.SUCCESS else ParserUpdateResult.FAILED_APPLY
+        } catch (e: Exception) {
             // 网络失败 / 解析失败 → 继续用缓存/内置规则
+            // v2.4.1：记下具体原因，便于在「我的」页看到是 404、超时还是证书问题
+            errors.add("${hostOf(url)}=${e.message ?: e.javaClass.simpleName}")
             ParserUpdateResult.FAILED_NETWORK
         }
     }
+
+    private fun hostOf(url: String): String =
+        url.substringAfter("://").substringBefore('/').substringBefore('?')
+
+    /** 最近一次刷新时每个通道的失败原因，UI 展示用 */
+    val lastFetchError: String get() = errors.joinToString("；")
 
     /** 规则更新结果，供 UI 层显示具体状态 */
     enum class ParserUpdateResult {

@@ -11,8 +11,8 @@ android {
         applicationId = "com.autoledger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.4.0"
+        versionCode = 6
+        versionName = "2.4.2"
     }
     buildTypes {
         release { isMinifyEnabled = false }

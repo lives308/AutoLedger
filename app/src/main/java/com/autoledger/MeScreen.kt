@@ -131,7 +131,7 @@ fun MeScreen() {
             diag.forEach { Text(it, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
 
-        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "2.4.0" }
+        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "2.4.2" }
         Text("版本 $ver", fontSize = 12.sp)
     }
 
@@ -349,12 +349,12 @@ private fun RuleSourcePanel() {
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (url == Store.OFFICIAL_PARSER_URL) "当前：官方内置源（jsDelivr CDN，失败自动换 raw）"
+                if (Store.isOfficialParserUrl(url)) "当前：官方内置源（raw 主源 + jsDelivr 双通道兜底）"
                 else "当前：自定义源",
-                fontSize = 12.sp, color = if (url == Store.OFFICIAL_PARSER_URL) GreenC else AmberC,
+                fontSize = 12.sp, color = if (Store.isOfficialParserUrl(url)) GreenC else AmberC,
                 modifier = Modifier.weight(1f)
             )
-            if (url != Store.OFFICIAL_PARSER_URL) {
+            if (!Store.isOfficialParserUrl(url)) {
                 TextButton(onClick = {
                     Store.resetGithubParserUrl()
                     urlInput = Store.OFFICIAL_PARSER_URL
@@ -416,7 +416,8 @@ private fun RuleSourcePanel() {
                             Api.ParserUpdateResult.SKIPPED_INVALID_URL -> "URL 无效"
                             Api.ParserUpdateResult.FAILED_HASH_MISMATCH -> "✗ SHA-256 校验失败，已拒绝更新（安全拦截）"
                             Api.ParserUpdateResult.FAILED_APPLY -> "规则应用失败"
-                            Api.ParserUpdateResult.FAILED_NETWORK -> "网络请求失败"
+                            Api.ParserUpdateResult.FAILED_NETWORK ->
+                                if (Api.lastFetchError.isBlank()) "网络请求失败" else "网络请求失败：${Api.lastFetchError}"
                         }
                         checking = false
                     }

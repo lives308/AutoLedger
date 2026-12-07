@@ -167,3 +167,10 @@ v2.0 起 AutoLedgerServer 整体退役，源码归档保留。
 - API Key 使用 AndroidX EncryptedSharedPreferences（AES256-GCM）加密存储。
 - 应用商店审核会重点看「通知使用权」，需要在隐私政策和权限说明里写清楚：只识别支付类通知，用途是自动记账。
 - 应用不收集任何个人数据，全部数据保存在本机。
+
+## v2.4.2（2026-12-07）规则自动更新修复
+
+- **修复 `NetworkOnMainThreadException`**：`Api.fetchAndApply()` 里的 `httpsGet()` 之前直接跑在调用方（主线程）协程上，Android 会拒绝并抛异常，导致「立即检查更新 / 启动自动更新」永远显示「网络请求失败」。现在网络请求全部切到 `Dispatchers.IO`，解析与 StateFlow 写入仍在主线程。
+- 规则源改成三通道依次尝试：`raw.githubusercontent.com`（主源，零缓存）→ `cdn.jsdelivr.net` → `fastly.jsdelivr.net`。
+- 失败时不再只写「网络请求失败」，会列出每个通道的具体原因（HTTP 状态码 / 超时 / SSL / 证书），方便排查。
+- 真机验证：v2.4.2 安装后本地规则版本从 0 升到 3，App 内显示「已是最新（版本 3）」。

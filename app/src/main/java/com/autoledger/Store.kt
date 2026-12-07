@@ -97,11 +97,20 @@ object Store {
 
     /**
      * v2.4：官方规则源已内置，用户不用再手填。
-     * 主源走 jsDelivr CDN（国内可直连，缓存 12 小时），raw 作为兜底。
+     * v2.4.1：主源改回 GitHub raw（零缓存，改完立刻生效），jsDelivr 两个域名做兜底
+     *       —— jsDelivr 对分支引用有最长 12 小时缓存，仓库刚从私有转公开时可能还回旧 404。
      * 仓库：https://github.com/lives308/AutoLedger
      */
-    const val OFFICIAL_PARSER_URL = "https://cdn.jsdelivr.net/gh/lives308/AutoLedger@main/parser.json"
-    const val OFFICIAL_PARSER_URL_RAW = "https://raw.githubusercontent.com/lives308/AutoLedger/main/parser.json"
+    const val OFFICIAL_PARSER_URL = "https://raw.githubusercontent.com/lives308/AutoLedger/main/parser.json"
+    const val OFFICIAL_PARSER_URL_CDN = "https://cdn.jsdelivr.net/gh/lives308/AutoLedger@main/parser.json"
+    const val OFFICIAL_PARSER_URL_CDN2 = "https://fastly.jsdelivr.net/gh/lives308/AutoLedger@main/parser.json"
+
+    /** 所有官方通道（主源在第一位） */
+    val OFFICIAL_PARSER_URLS: List<String> = listOf(
+        OFFICIAL_PARSER_URL, OFFICIAL_PARSER_URL_CDN, OFFICIAL_PARSER_URL_CDN2
+    )
+
+    fun isOfficialParserUrl(u: String): Boolean = OFFICIAL_PARSER_URLS.contains(u.trim())
 
     val githubParserUrl = MutableStateFlow(OFFICIAL_PARSER_URL)
     val parserVersion = MutableStateFlow(0)
